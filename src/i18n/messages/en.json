@@ -5399,7 +5399,20 @@
     "installSkillModalDesc": "Paste a skill manifest JSON or upload a .json file.",
     "uploadJson": "Upload JSON",
     "cancel": "Cancel",
-    "installSkill": "Install Skill"
+    "installSkill": "Install Skill",
+    "approvalsTab": "Pending approval",
+    "installPending": "Skill queued for approval. Approve it in the Pending approval tab to install it.",
+    "proposalsEmpty": "No skills are waiting for approval.",
+    "approveProposal": "Approve",
+    "rejectProposal": "Reject",
+    "proposalSource": "Source",
+    "proposalRequested": "Requested",
+    "proposalShowContent": "Show content",
+    "proposalHideContent": "Hide content",
+    "proposalApproved": "Approved and installed",
+    "proposalRejected": "Rejected",
+    "proposalDecisionError": "Could not update the proposal",
+    "approvalDisabledNotice": "Install approval is off (SKILL_APPROVAL_REQUIRED). New installs are registered immediately."
   },
   "health": {
     "queuesTitle": "Concurrency gates",

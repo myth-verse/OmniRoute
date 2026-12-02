@@ -15,6 +15,7 @@ import { OmniSkillsList } from "./components/OmniSkillsList";
 import { OmniExecutionsTab } from "./components/OmniExecutionsTab";
 import { OmniSandboxTab } from "./components/OmniSandboxTab";
 import { OmniMarketplaceTab } from "./components/OmniMarketplaceTab";
+import { OmniProposalsTab } from "./components/OmniProposalsTab";
 import type { OmniSkill } from "./components/OmniSkillCard";
 import type { JSX } from "react";
 
@@ -43,9 +44,10 @@ export function OmniSkillsPageClient(): JSX.Element {
   const [execTotal, setExecTotal] = useState(0);
   const [execTotalPages, setExecTotalPages] = useState(1);
 
-  const [activeTab, setActiveTab] = useState<"skills" | "executions" | "sandbox" | "marketplace">(
-    "skills"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "skills" | "approvals" | "executions" | "sandbox" | "marketplace"
+  >("skills");
+  const [pendingCount, setPendingCount] = useState(0);
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [installJson, setInstallJson] = useState("");
   const [installStatus, setInstallStatus] = useState<{
@@ -74,6 +76,17 @@ export function OmniSkillsPageClient(): JSX.Element {
         ? (res as { popularDefaults: string[] }).popularDefaults
         : []
     );
+  };
+
+  const fetchPendingCount = async () => {
+    try {
+      const res = await fetch("/api/skills/proposals?status=pending&limit=1");
+      if (!res.ok) return;
+      const data = (await res.json()) as { pendingCount?: number };
+      setPendingCount(typeof data.pendingCount === "number" ? data.pendingCount : 0);
+    } catch {
+      // The badge is informational; the tab itself reports load errors.
+    }
   };
 
   const fetchExecutions = async (page: number) => {
@@ -111,11 +124,19 @@ export function OmniSkillsPageClient(): JSX.Element {
         setLoading(false);
       })
       .catch(() => setLoading(false));
+    fetch("/api/skills/proposals?status=pending&limit=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { pendingCount?: number } | null) => {
+        if (typeof data?.pendingCount === "number") setPendingCount(data.pendingCount);
+      })
+      .catch(() => {
+        // The badge is informational; the approvals tab reports load errors.
+      });
   }, []);
 
   const refreshSkills = async () => {
     setSkillsPage(1);
-    await fetchSkills(1);
+    await Promise.all([fetchSkills(1), fetchPendingCount()]);
   };
 
   const setSkillMode = async (skillId: string, mode: "on" | "off" | "auto") => {
@@ -147,9 +168,12 @@ export function OmniSkillsPageClient(): JSX.Element {
       });
       const data = await res.json();
       if (res.ok && (data as { success?: boolean }).success) {
+        const queued = (data as { status?: string }).status === "pending";
         setInstallStatus({
           type: "success",
-          message: t("installSuccess", { id: (data as { id?: string }).id || "" }),
+          message: queued
+            ? t("installPending")
+            : t("installSuccess", { id: (data as { id?: string }).id || "" }),
         });
         setInstallJson("");
         await refreshSkills();
@@ -194,8 +218,12 @@ export function OmniSkillsPageClient(): JSX.Element {
   const successRate =
     executions.length > 0 ? Math.round((execSuccessCount / executions.length) * 100) : 0;
 
-  const tabs: { id: "skills" | "executions" | "sandbox" | "marketplace"; labelKey: string }[] = [
+  const tabs: {
+    id: "skills" | "approvals" | "executions" | "sandbox" | "marketplace";
+    labelKey: string;
+  }[] = [
     { id: "skills", labelKey: "skillsTab" },
+    { id: "approvals", labelKey: "approvalsTab" },
     { id: "executions", labelKey: "executionsTab" },
     { id: "sandbox", labelKey: "sandboxTab" },
     { id: "marketplace", labelKey: "marketplaceTab" },
@@ -252,6 +280,7 @@ export function OmniSkillsPageClient(): JSX.Element {
           {tabs.map(({ id, labelKey }) => (
             <TabsTrigger key={id} value={id} aria-controls={undefined}>
               {t(labelKey)}
+              {id === "approvals" && pendingCount > 0 ? ` (${pendingCount})` : ""}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -289,6 +318,8 @@ export function OmniSkillsPageClient(): JSX.Element {
           onUninstall={deleteSkill}
         />
       )}
+
+      {activeTab === "approvals" && <OmniProposalsTab onDecided={refreshSkills} />}
 
       {activeTab === "executions" && (
         <OmniExecutionsTab

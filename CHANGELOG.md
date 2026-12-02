@@ -14,6 +14,12 @@
   independently verified `SAFE`, so dispatch can never use an unverified account. An
   `excludeTosAvoid` guard (default `false`) is available separately for contractual risk. See
   `docs/routing/STRICT_ZERO_COST.md`.
+- **feat(skills): install approval queue** — `POST /api/skills/install`, `/api/skills/marketplace/install`
+  and `/api/skills/skillssh/install` now queue a pending proposal (`202 { status: "pending", proposalId }`)
+  instead of registering the skill. An operator approves or rejects it from the new **Pending approval**
+  tab on the OmniSkills page (`GET /api/skills/proposals`, `POST /api/skills/proposals/{id}/approve|reject`,
+  always authenticated). The new `SKILL_APPROVAL_REQUIRED` flag (default `true`) restores immediate
+  installs when turned off.
 
 ---
 - feat(services): show sanitized CLIProxyAPI account health from its authenticated management API without exposing credentials, file paths, or raw account metadata (#6342)

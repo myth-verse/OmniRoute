@@ -14937,6 +14937,8 @@ paths:
       responses:
         "200":
           description: OK
+        "202":
+          description: Queued as a pending proposal (SKILL_APPROVAL_REQUIRED on); approve it via /api/skills/proposals/{id}/approve
   /api/skills/marketplace:
     get:
       tags:
@@ -14954,6 +14956,8 @@ paths:
       responses:
         "200":
           description: OK
+        "202":
+          description: Queued as a pending proposal (SKILL_APPROVAL_REQUIRED on); approve it via /api/skills/proposals/{id}/approve
   /api/skills/skillssh:
     get:
       tags:
@@ -14968,6 +14972,50 @@ paths:
         - Skills
       summary: "POST skills › skillssh › install"
       x-always-protected: true
+      responses:
+        "200":
+          description: OK
+        "202":
+          description: Queued as a pending proposal (SKILL_APPROVAL_REQUIRED on); approve it via /api/skills/proposals/{id}/approve
+  /api/skills/proposals:
+    get:
+      tags:
+        - Skills
+      summary: "GET skills › proposals"
+      description: Skill install approval queue. Optional `status` (pending, approved, rejected, failed) and `limit` query parameters.
+      x-always-protected: true
+      responses:
+        "200":
+          description: OK
+  /api/skills/proposals/{id}/approve:
+    post:
+      tags:
+        - Skills
+      summary: "POST skills › proposals › approve"
+      description: Register the queued skill. Answers 404 for an unknown proposal and 409 when it was already decided.
+      x-always-protected: true
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+  /api/skills/proposals/{id}/reject:
+    post:
+      tags:
+        - Skills
+      summary: "POST skills › proposals › reject"
+      description: Drop the queued skill without installing it. Answers 404 for an unknown proposal and 409 when it was already decided.
+      x-always-protected: true
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         "200":
           description: OK

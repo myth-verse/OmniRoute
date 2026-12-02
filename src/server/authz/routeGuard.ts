@@ -183,6 +183,9 @@ export const ALWAYS_PROTECTED_API_PATHS: ReadonlyArray<string> = [
   "/api/agent-skills/generate",
   "/api/skills/marketplace/install",
   "/api/skills/skillssh/install",
+  // Skill install approval queue: list shows queued handler code, approve registers
+  // the queued global skill. Same tier as the install routes that fill the queue.
+  "/api/skills/proposals",
   "/api/providers/health-autopilot/actions",
   "/api/settings/database",
   // Full-database export/import: a credential dump and an irreversible replace.
