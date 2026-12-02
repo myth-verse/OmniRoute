@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { validateBody, isValidationFailure } from "@/shared/validation/helpers";
-import { GLOBAL_SKILL_OWNER_ID, skillRegistry } from "@/lib/skills/registry";
+import { GLOBAL_SKILL_OWNER_ID } from "@/lib/skills/registry";
+import { submitSkillInstall, skillInstallResponse } from "@/lib/skills/proposals";
 import { getSkillsProviderSetting } from "@/lib/skills/providerSettings";
 
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
@@ -44,21 +45,24 @@ export async function POST(request: Request) {
     }
     const { name, description, skillMdContent, version } = validation.data;
 
-    const skill = await skillRegistry.register({
-      name,
-      version,
-      description,
-      schema: { input: { content: "string" }, output: { result: "string" } },
-      handler: `// Installed from SkillsMP\n// SKILL.md content:\n${skillMdContent}`,
-      apiKeyId: GLOBAL_SKILL_OWNER_ID,
-      enabled: true,
-      mode: "auto",
-      sourceProvider: "skillsmp",
-      tags: ["popular", "marketplace"],
-      installCount: 1,
-    });
+    const result = await submitSkillInstall(
+      {
+        name,
+        version,
+        description,
+        schema: { input: { content: "string" }, output: { result: "string" } },
+        handler: `// Installed from SkillsMP\n// SKILL.md content:\n${skillMdContent}`,
+        apiKeyId: GLOBAL_SKILL_OWNER_ID,
+        enabled: true,
+        mode: "auto",
+        sourceProvider: "skillsmp",
+        tags: ["popular", "marketplace"],
+        installCount: 1,
+      },
+      { source: "skillsmp" }
+    );
 
-    return NextResponse.json({ success: true, id: skill.id });
+    return skillInstallResponse(result);
   } catch (err: unknown) {
     const error = sanitizeErrorMessage(err instanceof Error ? err.message : String(err));
     return NextResponse.json({ error }, { status: 500 });

@@ -11,7 +11,7 @@ import {
 export type { FeatureFlagDefinition };
 
 export const FEATURE_FLAG_DEFINITIONS: FeatureFlagDefinition[] = [
-  // ──────────────── Security (10) ────────────────
+  // ──────────────── Security (11) ────────────────
   {
     key: "REQUIRE_API_KEY",
     label: "Require API Key",
@@ -131,6 +131,18 @@ export const FEATURE_FLAG_DEFINITIONS: FeatureFlagDefinition[] = [
     type: "boolean",
     requiresRestart: false,
     warningLevel: "info",
+  },
+  {
+    key: "SKILL_APPROVAL_REQUIRED",
+    label: "Skill Install Approval",
+    description:
+      "Skill installs (manual manifest, SkillsMP, skills.sh) are queued as pending proposals and only registered after an operator approves them on the OmniSkills page. Turn off to install immediately, as before.",
+    descriptionI18nKey: "featureFlagSkillApprovalRequiredDescription",
+    category: "security",
+    defaultValue: "true",
+    type: "boolean",
+    requiresRestart: false,
+    warningLevel: "caution",
   },
   // ──────────────── Network (7) ────────────────
   {

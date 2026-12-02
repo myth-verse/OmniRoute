@@ -13,6 +13,10 @@ import path from "node:path";
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-skillssh-inputs-"));
 const originalDataDir = process.env.DATA_DIR;
 process.env.DATA_DIR = tmpDir;
+// These cases cover the direct-install path (SKILL_APPROVAL_REQUIRED off); the
+// approval queue path is covered in tests/unit/skill-proposals.test.ts.
+const originalApprovalFlag = process.env.SKILL_APPROVAL_REQUIRED;
+process.env.SKILL_APPROVAL_REQUIRED = "false";
 
 const { createManagementSessionHeaders } = await import("../helpers/managementSession.ts");
 // The install routes require management auth even when login is off.
@@ -59,6 +63,8 @@ test.after(() => {
   clearSkillRegistry();
   globalThis.fetch = originalFetch;
   process.env.DATA_DIR = originalDataDir;
+  if (originalApprovalFlag === undefined) delete process.env.SKILL_APPROVAL_REQUIRED;
+  else process.env.SKILL_APPROVAL_REQUIRED = originalApprovalFlag;
   fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 

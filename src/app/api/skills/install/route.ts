@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { GLOBAL_SKILL_OWNER_ID, skillRegistry } from "@/lib/skills/registry";
+import { GLOBAL_SKILL_OWNER_ID } from "@/lib/skills/registry";
+import { submitSkillInstall, skillInstallResponse } from "@/lib/skills/proposals";
 import { validateBody, isValidationFailure } from "@/shared/validation/helpers";
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { sanitizeErrorMessage } from "@omniroute/open-sse/utils/error";
@@ -33,17 +34,20 @@ export async function POST(request: Request) {
 
     const { name, version, description, schema, handlerCode, apiKeyId } = validation.data;
 
-    const skill = await skillRegistry.register({
-      name,
-      version,
-      description,
-      schema: { input: schema.input, output: schema.output },
-      handler: handlerCode,
-      apiKeyId: apiKeyId || GLOBAL_SKILL_OWNER_ID,
-      enabled: true,
-    });
+    const result = await submitSkillInstall(
+      {
+        name,
+        version,
+        description,
+        schema: { input: schema.input, output: schema.output },
+        handler: handlerCode,
+        apiKeyId: apiKeyId || GLOBAL_SKILL_OWNER_ID,
+        enabled: true,
+      },
+      { source: "manual" }
+    );
 
-    return NextResponse.json({ success: true, id: skill.id });
+    return skillInstallResponse(result);
   } catch (err: unknown) {
     const error = sanitizeErrorMessage(err instanceof Error ? err.message : String(err));
     return NextResponse.json({ error }, { status: 500 });

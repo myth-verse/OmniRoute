@@ -44,6 +44,7 @@ export function OmniMarketplaceTab({
   const [shLoading, setShLoading] = useState(false);
   const [shError, setShError] = useState("");
   const [shInstallingId, setShInstallingId] = useState<string | null>(null);
+  const [queuedNotice, setQueuedNotice] = useState("");
 
   const searchMarketplace = async () => {
     setMpLoading(true);
@@ -82,6 +83,9 @@ export function OmniMarketplaceTab({
       });
       const data = await res.json();
       if (res.ok && (data as { success?: boolean }).success) {
+        setQueuedNotice(
+          (data as { status?: string }).status === "pending" ? t("installPending") : ""
+        );
         await onRefreshSkills();
         setMpInstallingId(null);
       } else {
@@ -128,6 +132,9 @@ export function OmniMarketplaceTab({
       });
       const data = await res.json();
       if (res.ok && (data as { success?: boolean }).success) {
+        setQueuedNotice(
+          (data as { status?: string }).status === "pending" ? t("installPending") : ""
+        );
         await onRefreshSkills();
         setShInstallingId(null);
       } else {
@@ -151,6 +158,11 @@ export function OmniMarketplaceTab({
           </span>
           . {t("changeInSettings")}
         </p>
+        {queuedNotice && (
+          <div role="status" className="mb-4 p-3 rounded-lg text-sm bg-success/10 text-success">
+            {queuedNotice}
+          </div>
+        )}
         <div className="flex gap-2 mb-4">
           <Input
             type="text"
