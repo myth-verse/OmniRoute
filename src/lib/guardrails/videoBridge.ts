@@ -6,6 +6,7 @@ import {
   resolveVideoBridgeRuntimeSettings,
   resolveVisionBridgeRuntimeSettings,
   resolveVideoAudioTranscriptionRuntimeSettings,
+  resolveVideoYoutubeTranscriptRuntimeSettings,
   type VideoAnalysisMode,
 } from "@/shared/constants/modalityBridgeDefaults";
 
@@ -34,6 +35,12 @@ import { getBestVisionModel } from "./visionBridgeRouter";
 import { createVideoSttAdapter, type VideoSttAdapterDependencies } from "./videoBridgeSttAdapter";
 import { createVideoDrilldownAdapter } from "./videoBridgeDrilldownAdapter";
 import { isVideoDrilldownRequestEnabled } from "./videoBridgeDrilldownStore";
+import {
+  describeYoutubeVideoPart,
+  isYoutubeVideoRef,
+  parseYoutubeTranscriptLanguages,
+  type FetchYoutubeTranscript,
+} from "./videoBridgeYoutubeTranscript";
 import {
   resolveVisionBridgeKeyScope,
   scopedCredentialCheck,
@@ -132,6 +139,8 @@ export interface VideoBridgeDependencies extends VideoSttAdapterDependencies {
     config: VisionModelConfig,
     apiKey?: string
   ) => Promise<string>;
+  /** Test seam for the yt-dlp caption fetch used by YouTube links. */
+  fetchYoutubeTranscript?: FetchYoutubeTranscript;
 }
 
 /**
@@ -298,9 +307,57 @@ export class VideoBridgeGuardrail extends BaseGuardrail {
     const logRedactionEntries: VideoBridgeLogRedactionEntry[] = [];
     const videoDrilldownHandles: Array<{ handle: string; expiresAt: number }> = [];
 
+    const youtubeRuntime = resolveVideoYoutubeTranscriptRuntimeSettings(persisted);
+    const youtubeLanguages = parseYoutubeTranscriptLanguages(youtubeRuntime.languages);
+
     const attemptedParts = parts.slice(0, runtime.maxVideos);
     for (let index = 0; index < attemptedParts.length; index++) {
       const part = attemptedParts[index];
+      // YouTube links are web pages, not video files: the frame pipeline can
+      // never load them. When the operator opted in, replace the part with a
+      // captions-only transcript instead (no video bytes are downloaded).
+      if (youtubeRuntime.enabled && isYoutubeVideoRef(part.ref)) {
+        try {
+          const rendered = await describeYoutubeVideoPart(part, {
+            fetchTranscript: this.deps.fetchYoutubeTranscript,
+            languages: youtubeLanguages,
+            signal: context.signal,
+            timeoutMs: runtime.timeoutMs,
+            videoNumber: index + 1,
+          });
+          descriptions.push(rendered.description);
+          logRedactionEntries.push({
+            container: part.container,
+            messageIndex: part.messageIndex,
+            partIndex: part.partIndex,
+            fullText: rendered.description,
+            redactedText: rendered.descriptionRedacted,
+          });
+          totalDurationSeconds += rendered.durationSeconds;
+          transcriptCuesApplied += rendered.cueCount;
+        } catch (error) {
+          if (context.signal?.aborted) throw new Error("Video Bridge processing was aborted");
+          failures += 1;
+          fallbackParts.push(part);
+          context.log?.warn?.(
+            "VIDEO_BRIDGE",
+            "YouTube transcript unavailable; applying the capability-safe fallback",
+            {
+              failureCode:
+                error && typeof error === "object" && "code" in error
+                  ? String(error.code)
+                  : "TRANSCRIPT_FAILED",
+              videoIndex: index + 1,
+            }
+          );
+          descriptions.push(
+            capabilities.supportsVideo === false
+              ? `[Video ${index + 1}]: (unavailable — YouTube transcript could not be fetched)`
+              : null
+          );
+        }
+        continue;
+      }
       const result = await processVideoPart({
         analysis,
         context,
