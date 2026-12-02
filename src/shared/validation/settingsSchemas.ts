@@ -646,6 +646,13 @@ export const updateSettingsSchema = z.object({
   // Audio Bridge STT over Video Bridge audio extraction — defaults false
   // (Hard Rule #20). A request-side opt-in is required in addition to this.
   modalityBridgeVideoAudioTranscriptionEnabled: z.boolean().optional(),
+  // YouTube links -> captions-only transcript via yt-dlp. Off by default.
+  modalityBridgeVideoYoutubeTranscriptEnabled: z.boolean().optional(),
+  modalityBridgeVideoYoutubeTranscriptLanguages: z
+    .string()
+    .max(100)
+    .regex(/^[A-Za-z0-9, -]{0,100}$/)
+    .optional(),
   // Independent retention and remote-read consent; both are off unless explicitly enabled.
   modalityBridgeVideoDrilldownEnabled: z.boolean().optional(),
   modalityBridgeVideoDrilldownRemoteEnabled: z.boolean().optional(),

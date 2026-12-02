@@ -39,6 +39,11 @@ export const MODALITY_BRIDGE_DEFAULTS = {
   // Every transcription attempt additionally requires a per-request opt-in;
   // this flag alone never triggers a call.
   videoAudioTranscriptionEnabled: false,
+  // YouTube links are turned into a captions-only transcript via the
+  // operator-installed yt-dlp binary. Off by default: it reaches out to
+  // YouTube on the operator's behalf.
+  videoYoutubeTranscriptEnabled: false,
+  videoYoutubeTranscriptLanguages: "en,tr",
 } as const;
 
 export interface VisionBridgeRuntimeSettings {
@@ -166,6 +171,28 @@ export function resolveVideoAudioTranscriptionRuntimeSettings(
     enabled:
       pickBoolean(s.modalityBridgeVideoAudioTranscriptionEnabled) ??
       MODALITY_BRIDGE_DEFAULTS.videoAudioTranscriptionEnabled,
+  };
+}
+
+export interface VideoYoutubeTranscriptRuntimeSettings {
+  /** Operator opt-in: turn YouTube links into a captions-only transcript. */
+  enabled: boolean;
+  /** Comma-separated caption language preference, e.g. "en,tr" (validated at use). */
+  languages: string;
+}
+
+/** Resolve the YouTube transcript settings (off by default). */
+export function resolveVideoYoutubeTranscriptRuntimeSettings(
+  settings: Record<string, unknown> | null | undefined
+): VideoYoutubeTranscriptRuntimeSettings {
+  const s = settings ?? {};
+  return {
+    enabled:
+      pickBoolean(s.modalityBridgeVideoYoutubeTranscriptEnabled) ??
+      MODALITY_BRIDGE_DEFAULTS.videoYoutubeTranscriptEnabled,
+    languages:
+      pickString(s.modalityBridgeVideoYoutubeTranscriptLanguages) ??
+      MODALITY_BRIDGE_DEFAULTS.videoYoutubeTranscriptLanguages,
   };
 }
 

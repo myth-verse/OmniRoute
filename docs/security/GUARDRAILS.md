@@ -740,6 +740,32 @@ disconnect returns `499`, and the fixed broker deadline returns `504`. Converted
 `video->text;model=<visionModel>;parts=<videos>` to the central
 `x-omniroute-modality-bridge` header without removing Vision or Audio segments.
 
+#### YouTube links (transcript only, opt-in)
+
+A YouTube link is a web page, not a video file, so the frame pipeline cannot load it.
+With `modalityBridgeVideoYoutubeTranscriptEnabled=true` (default `false`), the bridge
+replaces a YouTube video part with its captions instead
+(`src/lib/guardrails/videoBridgeYoutubeTranscript.ts`). No frames are analyzed and no
+video bytes are downloaded.
+
+- Only `https://` links on `youtube.com`, `www.`/`m.`/`music.youtube.com`,
+  `youtube-nocookie.com` and `youtu.be` match (`/watch?v=`, `/shorts/`, `/embed/`,
+  `/live/`). The link is reduced to its 11-character video id; `yt-dlp` only ever
+  receives a URL rebuilt from that id.
+- The operator installs `yt-dlp` on the server `PATH`. It runs without a shell, with
+  `--ignore-config --skip-download --write-subs --write-auto-subs`, a 20-second cap
+  (bounded by `modalityBridgeVideoTimeout`) and a private temp directory that is always
+  removed.
+- `modalityBridgeVideoYoutubeTranscriptLanguages` is a comma-separated preference list
+  (default `en,tr`, at most four tags). Manual captions win over auto-generated ones for
+  the same language.
+- Captions are parsed by the bounded WebVTT parser, auto-caption repeats are removed,
+  cues are merged into 30-second segments, and the rendered text is capped at 48,000
+  characters. Lines are labelled `source=youtube-captions`, and logs receive a redacted
+  shadow.
+- A missing binary, a fetch error or a video without captions keeps the normal fallback
+  text; the request is never blocked.
+
 ### PII Masker (`piiMasker.ts`)
 
 Runs on **both** stages.
