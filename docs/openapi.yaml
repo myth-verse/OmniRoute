@@ -674,6 +674,179 @@ paths:
           description: Validation error
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/content-queue:
+    get:
+      tags:
+        - Memory
+      summary: List content queue items
+      description: "Web pages and videos queued for processing into memory, newest first. Backed by `src/lib/db/contentQueue.ts`."
+      security:
+        - ManagementSessionAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [queued, processing, done, failed, cancelled]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Queue items with the total count for the filter
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ContentQueueItem"
+                  total:
+                    type: integer
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+        "400":
+          description: Invalid query
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags:
+        - Memory
+      summary: Enqueue a web page or video
+      description: "Adds a source to the content queue. `web` sources are fetched through the web-fetch provider pool; `video` sources (direct https video files) are described by the Video Bridge. The result is written to memory under the key `content-queue:<url hash>`. Only one queued/processing entry exists per URL; enqueueing it again returns that entry with `duplicate: true`. Corresponds to `ContentQueueEnqueueSchema`."
+      security:
+        - ManagementSessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              additionalProperties: false
+              properties:
+                url:
+                  type: string
+                  description: Public http(s) URL without credentials; video sources must use https
+                kind:
+                  type: string
+                  enum: [web, video]
+                  default: web
+                priority:
+                  type: integer
+                  minimum: -100
+                  maximum: 100
+                  default: 0
+                focusHint:
+                  type: string
+                  maxLength: 500
+                maxAttempts:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+      responses:
+        "200":
+          description: "An active entry for this URL already existed (`duplicate` is true)"
+        "201":
+          description: Item enqueued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item:
+                    $ref: "#/components/schemas/ContentQueueItem"
+                  duplicate:
+                    type: boolean
+        "400":
+          description: Invalid request body
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/content-queue/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Queue item UUID
+    get:
+      tags:
+        - Memory
+      summary: Get a content queue item
+      security:
+        - ManagementSessionAuth: []
+      responses:
+        "200":
+          description: Queue item
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item:
+                    $ref: "#/components/schemas/ContentQueueItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Item not found
+    delete:
+      tags:
+        - Memory
+      summary: Cancel a content queue item
+      description: Cancels a queued or failed item. Processing, done and cancelled items answer 409.
+      security:
+        - ManagementSessionAuth: []
+      responses:
+        "200":
+          description: Item cancelled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Item not found
+        "409":
+          description: Item cannot be cancelled in its current status
+  /api/content-queue/{id}/process:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Queue item UUID
+    post:
+      tags:
+        - Memory
+      summary: Process a content queue item now
+      description: "Claims a queued or failed item and processes it right away instead of waiting for the background `content_queue` job. A failed item gets a fresh attempt budget. Responds with the outcome once the item is done or failed."
+      security:
+        - ManagementSessionAuth: []
+      responses:
+        "200":
+          description: "Processing outcome (`status` is `done` with `memoryId`, or `failed` with `error` and `retrying`)"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Item not found
+        "409":
+          description: Item cannot be processed in its current status
   /api/memory/{id}:
     parameters:
       - name: id
@@ -17853,6 +18026,50 @@ components:
           type: object
           additionalProperties: true
           default: {}
+    ContentQueueItem:
+      type: object
+      properties:
+        id:
+          type: string
+        sourceUrl:
+          type: string
+        urlHash:
+          type: string
+        kind:
+          type: string
+          enum: [web, video]
+        status:
+          type: string
+          enum: [queued, processing, done, failed, cancelled]
+        priority:
+          type: integer
+        attempts:
+          type: integer
+        maxAttempts:
+          type: integer
+        focusHint:
+          type: string
+          nullable: true
+        resultMemoryId:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
     MemoryEntry:
       type: object
       description: A single persisted memory entry
